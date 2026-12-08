@@ -72,6 +72,10 @@ persistence:
   accessMode: ReadWriteOnce
   storageClass: ""
 
+# Ports declared on the main container (containerPort). When null, defaults to service.ports.
+# Use a shorter list when sidecars own API/grpc/metrics ports (avoids duplicate port-name warnings).
+mainContainerPorts: null
+
 # Service configuration and ports
 service:
   type: ClusterIP

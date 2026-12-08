@@ -66,7 +66,8 @@ The following table lists the main configurable parameters and their default val
 | `config.enabled`            | Enable ConfigMap mount                                                            | `true`                        |
 | `config.data`               | Configuration file contents                                                       | See `simple-node.conf` example|
 | `service.type`              | Kubernetes service type                                                           | `ClusterIP`                   |
-| `service.ports`             | List of service ports                                                             | RPC(8332)                     |
+| `service.ports`             | List of service ports (Service spec)                                              | RPC(8332)                     |
+| `mainContainerPorts`        | Ports on the main container; defaults to `service.ports`. Set a subset when sidecars expose API/grpc/metrics. | `null` |
 | `resources.requests`        | Pod resource requests                                                             | CPU: `2`, Memory: `4Gi`        |
 | `command`                   | Container command override                                                        | `[]`                          |
 | `args`                      | Container args override                                                           | `[]`                          |

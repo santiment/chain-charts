@@ -115,7 +115,11 @@ spec:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           {{- end }}
           ports:
-          {{- range .Values.service.ports }}
+          {{- $mainPorts := .Values.service.ports }}
+          {{- if .Values.mainContainerPorts }}
+          {{- $mainPorts = .Values.mainContainerPorts }}
+          {{- end }}
+          {{- range $mainPorts }}
             - name: {{ .name }}
               containerPort: {{ .targetPort | default .port }}
               protocol: {{ .protocol | default "TCP" }}
