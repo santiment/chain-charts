@@ -27,15 +27,32 @@ environment: {}
 # ConfigMap related configuration
 config:
   enabled: false
-  mode: "copy" # or "mount"
+  # copy: init copies ConfigMap to targetPath (often on PVC)
+  # mount: ConfigMap mounted directly into the main container
+  # render: init merges ConfigMap template + optional RPC secrets into renderPath (emptyDir)
+  mode: "copy"
   mountPath: /tmp/simple-node.conf
   targetPath: /root/simple-node.conf
+  # Final config path when mode is render (use with args e.g. -conf=/run/simple-node/app.conf)
+  renderPath: /run/simple-node/app.conf
   data: |-
     server=1
     printtoconsole=1
     rpcallowip=0.0.0.0/0
     rpcbind=0.0.0.0
     rpcserialversion=0
+  # RPC credentials from a Kubernetes Secret (file mounts, not env on the main container)
+  rpc:
+    enabled: false
+    secretName: ""
+    mountPath: /etc/simple-node/rpc-secrets
+    # rpcauth: append rpcauth=<line> from secret key(s); plain: append rpcuser/rpcpassword
+    authMode: rpcauth
+    userKey: RPC_USER
+    passwordKey: RPC_PASSWORD
+    authKey: RPCAUTH
+    # Extra secret keys (each file: one rpcauth line or multiple newline-separated lines)
+    additionalAuthKeys: []
 
 probes:
   livenessProbe: {}
@@ -107,6 +124,9 @@ extraVolumes: []
 
 # Extra volume mounts to add to the main container
 extraVolumeMounts: []
+
+# Extra init containers (run before main and sidecars; merged with config init if enabled)
+extraInitContainers: []
 
 # Termination grace period in seconds
 terminationGracePeriodSeconds: null

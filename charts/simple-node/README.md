@@ -64,7 +64,10 @@ The following table lists the main configurable parameters and their default val
 | `persistence.accessMode`    | **Legacy:** Access mode for the persistent volume                                 | `ReadWriteOnce`               |
 | `persistence.storageClass`  | **Legacy:** Storage class for the persistent volume                               | *(empty)*                     |
 | `config.enabled`            | Enable ConfigMap mount                                                            | `true`                        |
-| `config.data`               | Configuration file contents                                                       | See `simple-node.conf` example|
+| `config.mode`               | `copy`, `mount`, or `render` (see RPC secrets below)                              | `copy`                        |
+| `config.renderPath`         | Output path when `mode: render`                                                   | `/run/simple-node/app.conf`   |
+| `config.rpc.*`              | Mount RPC credentials from a Secret into rendered config (requires `mode: render`) | `enabled: false`              |
+| `config.data`               | Configuration file contents (no `rpcuser`/`rpcpassword` when using `config.rpc`)   | See `simple-node.conf` example|
 | `service.type`              | Kubernetes service type                                                           | `ClusterIP`                   |
 | `service.ports`             | List of service ports                                                             | RPC(8332)                     |
 | `resources.requests`        | Pod resource requests                                                             | CPU: `2`, Memory: `4Gi`        |
@@ -92,6 +95,55 @@ config:
     server=1
     printtoconsole=1
 ```
+
+---
+
+### RPC credentials from Kubernetes Secrets (UTXO nodes)
+
+Use `config.mode: render` to merge a **non-secret** ConfigMap template with credentials read from **files** mounted from a Secret (not injected as environment variables on the main container).
+
+1. Store credentials in Vault → ExternalSecret → e.g. Secret `dogecoin-backup-rpc` with keys `RPCAUTH` (recommended) or `RPC_USER` + `RPC_PASSWORD`.
+2. Point the release at that Secret and set the daemon to use the rendered file.
+
+**`rpcauth` (recommended)** — Secret key `RPCAUTH` contains one line `user:salt$hash` (or multiple lines for rotation):
+
+```yaml
+command: [dogecoind]
+args:
+  - -conf=/run/simple-node/app.conf
+
+config:
+  enabled: true
+  mode: render
+  mountPath: /tmp/dogecoin.conf
+  renderPath: /run/simple-node/app.conf
+  data: |-
+    datadir=/data
+    server=1
+    txindex=1
+    rpcallowip=10.0.0.0/8
+    rpcport=22555
+  rpc:
+    enabled: true
+    secretName: dogecoin-backup-rpc
+    authMode: rpcauth
+    authKey: RPCAUTH
+```
+
+**Plain `rpcuser` / `rpcpassword`** (discouraged; credentials appear in the rendered file on disk):
+
+```yaml
+  rpc:
+    enabled: true
+    secretName: dogecoin-backup-rpc
+    authMode: plain
+    userKey: RPC_USER
+    passwordKey: RPC_PASSWORD
+```
+
+Use **separate Secrets per release** (e.g. `dogecoin-backup-rpc` vs `dogecoin-primary-rpc`) so backup and primary rollouts and rotations are independent. Traefik ingress basic auth uses a different Secret (see `ingress.middleware.basicAuth`), not `config.rpc`.
+
+After changing Vault / the Secret, restart the StatefulSet so the init container re-renders the config.
 
 ---
 

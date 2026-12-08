@@ -1,3 +1,9 @@
+{{- if and .Values.config.rpc.enabled (ne .Values.config.mode "render") -}}
+{{- fail "config.rpc.enabled requires config.mode \"render\"" -}}
+{{- end -}}
+{{- if and .Values.config.rpc.enabled (not .Values.config.rpc.secretName) -}}
+{{- fail "config.rpc.secretName is required when config.rpc.enabled is true" -}}
+{{- end -}}
 {{- /* Support both: new persistence.volumes[] and legacy flat keys */ -}}
 {{- $pvols := .Values.persistence.volumes | default (list) -}}
 {{- if and .Values.persistence.enabled (empty $pvols) -}}
@@ -48,8 +54,16 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- end }}
 
-      {{- if and .Values.config.enabled (eq .Values.config.mode "copy") }}
+      {{- $configEnabled := .Values.config.enabled -}}
+      {{- $configMode := .Values.config.mode -}}
+      {{- $renderPath := .Values.config.renderPath -}}
+      {{- $rpc := .Values.config.rpc -}}
+      {{- $extraInit := .Values.extraInitContainers | default (list) -}}
+      {{- $hasConfigInit := and $configEnabled (or (eq $configMode "copy") (eq $configMode "render")) -}}
+      {{- if or $hasConfigInit $extraInit }}
       initContainers:
+        {{- if $hasConfigInit }}
+        {{- if eq $configMode "copy" }}
         - name: copy-config
           image: busybox
           command:
@@ -72,6 +86,55 @@ spec:
               mountPath: {{ .Values.config.mountPath | default "/tmp/bitcoin.conf" }}
               subPath: config
               readOnly: true
+        {{- end }}
+        {{- if eq $configMode "render" }}
+        - name: render-config
+          image: busybox
+          command:
+            - sh
+            - -ec
+            - |
+              RENDER="{{ $renderPath }}"
+              TEMPLATE="{{ .Values.config.mountPath | default "/tmp/simple-node.conf" }}"
+              mkdir -p "$(dirname "$RENDER")"
+              cp -f "$TEMPLATE" "$RENDER"
+              {{- if $rpc.enabled }}
+              SEC="{{ $rpc.mountPath }}"
+              {{- if eq $rpc.authMode "plain" }}
+              printf 'rpcuser=%s\nrpcpassword=%s\n' "$(cat "$SEC/{{ $rpc.userKey }}")" "$(cat "$SEC/{{ $rpc.passwordKey }}")" >> "$RENDER"
+              {{- else }}
+              append_rpcauth() {
+                f="$1"
+                [ -f "$f" ] || return 0
+                while IFS= read -r line || [ -n "$line" ]; do
+                  [ -z "$line" ] && continue
+                  printf 'rpcauth=%s\n' "$line" >> "$RENDER"
+                done < "$f"
+              }
+              append_rpcauth "$SEC/{{ $rpc.authKey }}"
+              {{- range $rpc.additionalAuthKeys }}
+              append_rpcauth "$SEC/{{ . }}"
+              {{- end }}
+              {{- end }}
+              {{- end }}
+              chmod 600 "$RENDER"
+          volumeMounts:
+            - name: config
+              mountPath: {{ .Values.config.mountPath | default "/tmp/simple-node.conf" }}
+              subPath: config
+              readOnly: true
+            - name: rendered-config
+              mountPath: /run/simple-node
+            {{- if $rpc.enabled }}
+            - name: rpc-credentials
+              mountPath: {{ $rpc.mountPath }}
+              readOnly: true
+            {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- if $extraInit }}
+        {{- toYaml $extraInit | nindent 8 }}
+        {{- end }}
       {{- end }}
 
       containers:
@@ -153,6 +216,11 @@ spec:
               subPath: config
               readOnly: true
             {{- end }}
+            {{- if and .Values.config.enabled (eq .Values.config.mode "render") }}
+            - name: rendered-config
+              mountPath: /run/simple-node
+              readOnly: true
+            {{- end }}
             {{- if .Values.extraVolumeMounts }}
             {{- toYaml .Values.extraVolumeMounts | nindent 12 }}
             {{- end }}
@@ -165,6 +233,17 @@ spec:
           configMap:
             name: {{ template "simple-node.confname" . }}
             defaultMode: 0600
+        {{- end }}
+        {{- if and .Values.config.enabled (eq .Values.config.mode "render") }}
+        - name: rendered-config
+          emptyDir:
+            medium: Memory
+        {{- end }}
+        {{- if and .Values.config.rpc.enabled .Values.config.rpc.secretName }}
+        - name: rpc-credentials
+          secret:
+            secretName: {{ .Values.config.rpc.secretName }}
+            defaultMode: 0400
         {{- end }}
         {{- if and .Values.persistence.enabled $pvols }}
         {{- range $v := $pvols }}
