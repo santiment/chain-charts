@@ -179,6 +179,22 @@ entries:
   simple-node:
   - apiVersion: v1
     appVersion: master
+    created: "2026-12-08T13:42:40.016096642Z"
+    description: Helm chart for simple node
+    digest: f863aee1a276cbefce7e0dc0257daad4464af00645e871221d20490dfbdd2984
+    keywords:
+    - Bitcoin
+    - Litecoin
+    - Dogecoin
+    - blockchain
+    maintainers:
+    - name: Ivan Genev
+    name: simple-node
+    urls:
+    - https://github.com/santiment/chain-charts/releases/download/simple-node-0.3.4/simple-node-0.3.4.tgz
+    version: 0.3.4
+  - apiVersion: v1
+    appVersion: master
     created: "2026-11-20T10:13:18.9811096Z"
     description: Helm chart for simple node
     digest: 179000ec61df00b0daf164a77d2ff763e93c43c4f80749536289d5b483879407
@@ -305,4 +321,4 @@ entries:
     urls:
     - https://github.com/santiment/chain-charts/releases/download/simple-node-0.0.1/simple-node-0.0.1.tgz
     version: 0.0.1
-generated: "2026-11-20T10:13:18.981132859Z"
+generated: "2026-12-08T13:42:40.016136061Z"
