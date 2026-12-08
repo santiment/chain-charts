@@ -48,8 +48,11 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       {{- end }}
 
-      {{- if and .Values.config.enabled (eq .Values.config.mode "copy") }}
+      {{- $extraInit := .Values.extraInitContainers | default (list) -}}
+      {{- $hasConfigInit := and .Values.config.enabled (eq .Values.config.mode "copy") -}}
+      {{- if or $hasConfigInit $extraInit }}
       initContainers:
+        {{- if $hasConfigInit }}
         - name: copy-config
           image: busybox
           command:
@@ -72,6 +75,10 @@ spec:
               mountPath: {{ .Values.config.mountPath | default "/tmp/bitcoin.conf" }}
               subPath: config
               readOnly: true
+        {{- end }}
+        {{- if $extraInit }}
+        {{- toYaml $extraInit | nindent 8 }}
+        {{- end }}
       {{- end }}
 
       containers:
@@ -108,7 +115,11 @@ spec:
             {{- toYaml .Values.containerSecurityContext | nindent 12 }}
           {{- end }}
           ports:
-          {{- range .Values.service.ports }}
+          {{- $mainPorts := .Values.service.ports }}
+          {{- if .Values.mainContainerPorts }}
+          {{- $mainPorts = .Values.mainContainerPorts }}
+          {{- end }}
+          {{- range $mainPorts }}
             - name: {{ .name }}
               containerPort: {{ .targetPort | default .port }}
               protocol: {{ .protocol | default "TCP" }}
