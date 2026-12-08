@@ -108,6 +108,9 @@ extraVolumes: []
 # Extra volume mounts to add to the main container
 extraVolumeMounts: []
 
+# Extra init containers (before main and sidecars; merged with config copy init when enabled)
+extraInitContainers: []
+
 # Termination grace period in seconds
 terminationGracePeriodSeconds: null
 
