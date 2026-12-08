@@ -156,6 +156,17 @@ ingress:
       realm: ""
   tls: true
   tlsSecretName: simple-node-tls
+  # Traefik IngressRoute (h2c) on the same host as ingress.host. Standard Ingress cannot expose gRPC cleanly.
+  grpc:
+    enabled: false
+    servicePortName: grpc-api
+    # port: 50051  # optional; default: lookup service.ports by servicePortName
+    stripPrefix: /grpc
+    routes:
+      - pathPrefix: /grpc/
+        stripPrefix: true
+      - pathPrefix: /hyperliquid_l1_gateway.v3.HyperliquidL1Gateway
+        stripPrefix: false
 
 # Service Account configuration
 serviceAccount:

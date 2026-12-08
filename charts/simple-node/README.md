@@ -75,6 +75,7 @@ The following table lists the main configurable parameters and their default val
 | `ingress.host`              | Ingress host                                                                      | `simple-node.example.com`     |
 | `ingress.paths`             | Optional multi-path rules (`path`, `pathType`, `servicePortName`); if set, `path` / `servicePortName` singles are ignored | `[]` |
 | `ingress.middleware`        | Traefik `Middleware` basicAuth (`enabled`, `name`, `basicAuth.secret` / `realm`); sets ingress middleware annotation when not overridden | `enabled: false` |
+| `ingress.grpc`              | Traefik `IngressRoute` (h2c) on `ingress.host`: `enabled`, `servicePortName`, `routes` (`pathPrefix`, `stripPrefix`) | `enabled: false` |
 
 For full configurable options, see [values.yaml](./values.yaml).
 

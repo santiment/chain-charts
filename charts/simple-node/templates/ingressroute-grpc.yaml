@@ -1,0 +1,61 @@
+{{- if and .Values.ingress.enabled .Values.ingress.grpc.enabled }}
+{{- $grpcPort := .Values.ingress.grpc.port }}
+{{- if not $grpcPort }}
+{{- range .Values.service.ports }}
+{{- if eq .name $.Values.ingress.grpc.servicePortName }}
+{{- $grpcPort = .port }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not $grpcPort }}
+{{- fail (printf "ingress.grpc: set ingress.grpc.port or service.ports[].name=%q" .Values.ingress.grpc.servicePortName) }}
+{{- end }}
+{{- $authMiddleware := "" }}
+{{- if and .Values.ingress.middleware.enabled .Values.ingress.middleware.basicAuth.secret }}
+{{- $authMiddleware = include "simple-node.middleware.name" . }}
+{{- end }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "simple-node.fullname" . }}-grpc-strip-prefix
+  labels:
+    {{- include "simple-node.labels" . | nindent 4 }}
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  stripPrefix:
+    prefixes:
+      - {{ .Values.ingress.grpc.stripPrefix | default "/grpc" | quote }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "simple-node.fullname" . }}-grpc
+  labels:
+    {{- include "simple-node.labels" . | nindent 4 }}
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  entryPoints:
+    - websecure
+  tls:
+    secretName: {{ .Values.ingress.tlsSecretName }}
+  routes:
+    {{- range .Values.ingress.grpc.routes }}
+    - kind: Rule
+      match: Host(`{{ $.Values.ingress.host }}`) && PathPrefix(`{{ .pathPrefix }}`)
+      {{- if or $authMiddleware .stripPrefix }}
+      middlewares:
+        {{- if $authMiddleware }}
+        - name: {{ $authMiddleware }}
+        {{- end }}
+        {{- if .stripPrefix }}
+        - name: {{ include "simple-node.fullname" $ }}-grpc-strip-prefix
+        {{- end }}
+      {{- end }}
+      services:
+        - name: {{ include "simple-node.fullname" $ }}
+          port: {{ $grpcPort }}
+          scheme: h2c
+    {{- end }}
+{{- end }}
